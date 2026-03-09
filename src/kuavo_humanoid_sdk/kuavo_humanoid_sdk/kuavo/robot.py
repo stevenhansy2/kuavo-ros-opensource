@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # coding: utf-8
+import rospy
 from kuavo_humanoid_sdk.kuavo.core.ros_env import KuavoROSEnv
 from kuavo_humanoid_sdk.interfaces.robot import RobotBase
 from kuavo_humanoid_sdk.common.logger import SDKLogger, disable_sdk_logging
@@ -73,9 +74,14 @@ class KuavoSDK:
 
         if options & KuavoSDK.Options.WithIK:
             if not KuavoROSEnv.check_rosnode_exists('/arms_ik_node'):
-                print("\033[31m\nError:WithIK option is enabled but ik_node is not running, please run `roslaunch motion_capture_ik ik_node.launch`\033[0m")      
-                exit(1)
-
+                SDKLogger.warning("WithIK option is enabled but /arms_ik_node is missing. Trying to launch it automatically.")
+                try:
+                    kuavo_ros_env.launch_ik_node()
+                    rospy.sleep(2.0)
+                except Exception as e:
+                    SDKLogger.warning(f"Failed to auto-launch IK node: {e}")
+                if not KuavoROSEnv.check_rosnode_exists('/arms_ik_node'):
+                    SDKLogger.warning("/arms_ik_node is still missing. Continue and let downstream service checks decide.")
 
         if not kuavo_core.initialize(debug=debug):
             SDKLogger.error("[SDK] Failed to initialize core components.")

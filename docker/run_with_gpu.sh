@@ -3,6 +3,9 @@ xhost +
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PARENT_DIR="$(dirname "$SCRIPT_DIR")"
+KDC_REPO_DIR="/home/leju_kuavo/hsy-temp/workspace/kdc-self-models"
+KDC_MODEL_DIR="/home/leju_kuavo/hsy-temp/model"
+MINIFORGE_DIR="/home/leju_kuavo/miniforge3"
 
 CCACHE_DIR="${HOME}/.ccache"
 mkdir -p "$CCACHE_DIR"
@@ -120,6 +123,10 @@ else
 		-v "${HOME}/.ros:/root/.ros" \
 		-v "$CCACHE_DIR:/root/.ccache" \
 		-v "$PARENT_DIR:/root/kuavo_ws" \
+		-v "$KDC_REPO_DIR:/root/kdc-self-models" \
+		-v "$KDC_MODEL_DIR:/root/model" \
+		-v "$MINIFORGE_DIR:/root/miniforge3" \
+		-v "$MINIFORGE_DIR:$MINIFORGE_DIR" \
 		-v "${HOME}/.config/lejuconfig:/root/.config/lejuconfig" \
         -e NVIDIA_VISIBLE_DEVICES=all \
         -e NVIDIA_DRIVER_CAPABILITIES=all,display \

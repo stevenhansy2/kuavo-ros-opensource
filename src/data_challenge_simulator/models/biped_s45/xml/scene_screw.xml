@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mujoco model="kuavo_screw_scene">
+  <include file="biped_s45.xml"/>
+  <statistic center="0 0 1" extent="1.8"/>
+  <visual>
+    <headlight diffuse="0.6 0.6 0.6" ambient="0.1 0.1 0.1" specular="0 0 0"/>
+    <rgba haze="0.15 0.25 0.35 1"/>
+    <global azimuth="160" elevation="-20"/>
+  </visual>
+
+  <asset>
+    <texture file="../../assets/textures/belt2.png" type="2d" name="wall"/>
+    <material name="walls_mat" reflectance="0.1" shininess="0.1" texture="wall" texuniform="true"/>
+
+    <texture file="../../assets/textures/roof1.png" type="2d" name="roof"/>
+    <material name="roofs_mat" reflectance="0.1" shininess="0.1" texture="roof" texuniform="true"/>
+
+    <texture name="ground_tex" type="2d" file="../../assets/textures/ground2.png"/>
+    <material name="ground_mat" texture="ground_tex" texuniform="true" reflectance="0"/>
+
+    <texture name="tex-ceramic" type="cube" file="../../assets/textures/ceramic.png"/>
+    <material name="table_ceramic" texture="tex-ceramic" specular="0.20" shininess="0" reflectance="0"/>
+
+    <texture name="tex-steel-brushed" type="cube" file="../../assets/textures/steel-brushed.png"/>
+    <material name="table_legs_metal" texture="tex-steel-brushed" specular="0.0" shininess="0.8" reflectance="0.8"/>
+
+    <material name="workpiece_mat" rgba="0.72 0.75 0.78 1"/>
+    <material name="workpiece_face_mat" rgba="0.65 0.68 0.72 1"/>
+    <material name="hole_mat" rgba="0.05 0.05 0.05 1"/>
+    <material name="tool_mat" rgba="0.15 0.15 0.15 1"/>
+    <material name="screw_mat" rgba="0.25 0.25 0.25 1"/>
+  </asset>
+
+  <worldbody>
+    <light pos="5 0.5 5" dir="-1 0 -1" directional="false"/>
+    <geom name="floor" size="0 0 0.05" type="plane" material="ground_mat"/>
+
+    <geom name="wall_front" type="box" size="10 5 2" pos="0 10 2.5" euler="-1.57079633 0 3.14159265" material="walls_mat" contype="0" conaffinity="0"/>
+    <geom name="wall_back" type="box" size="10 5 2" pos="0 -10 2.5" euler="-1.57079633 0 0" material="walls_mat" contype="0" conaffinity="0"/>
+    <geom name="wall_right" type="box" size="10 5 2" pos="10 0 2.5" euler="0 1.57079633 1.57" material="walls_mat" contype="0" conaffinity="0"/>
+    <geom name="wall_left" type="box" size="10 5 2" pos="-10 0 2.5" euler="0 -1.57079633 1.57" material="walls_mat" contype="0" conaffinity="0"/>
+    <geom name="roof" type="plane" size="10 10 5" pos="0 0 5" euler="3.14159265 0 0" material="roofs_mat"/>
+
+    <body name="workbench" pos="0.9 0.0 0.85">
+      <geom name="bench_top" type="box" size="0.45 0.6 0.025" material="table_ceramic" friction="1 0.005 0.0001"/>
+      <geom name="bench_leg_fl" type="cylinder" size="0.03 0.42" pos="0.32  0.45 -0.42" material="table_legs_metal" contype="0" conaffinity="0"/>
+      <geom name="bench_leg_fr" type="cylinder" size="0.03 0.42" pos="0.32 -0.45 -0.42" material="table_legs_metal" contype="0" conaffinity="0"/>
+      <geom name="bench_leg_rl" type="cylinder" size="0.03 0.42" pos="-0.32  0.45 -0.42" material="table_legs_metal" contype="0" conaffinity="0"/>
+      <geom name="bench_leg_rr" type="cylinder" size="0.03 0.42" pos="-0.32 -0.45 -0.42" material="table_legs_metal" contype="0" conaffinity="0"/>
+
+      <body name="screw_station" pos="0 0 0.055">
+        <geom name="prism_core" type="cylinder" size="0.06 0.02" material="workpiece_mat" friction="1 0.005 0.0001"/>
+
+        <geom name="prism_face_0" type="box" size="0.005 0.03 0.02" pos="0.055 0 0" euler="0 0 0" material="workpiece_face_mat" contype="0" conaffinity="0"/>
+        <geom name="prism_face_60" type="box" size="0.005 0.03 0.02" pos="0.055 0 0" euler="0 0 1.0472" material="workpiece_face_mat" contype="0" conaffinity="0"/>
+        <geom name="prism_face_120" type="box" size="0.005 0.03 0.02" pos="0.055 0 0" euler="0 0 2.0944" material="workpiece_face_mat" contype="0" conaffinity="0"/>
+        <geom name="prism_face_180" type="box" size="0.005 0.03 0.02" pos="0.055 0 0" euler="0 0 3.1416" material="workpiece_face_mat" contype="0" conaffinity="0"/>
+        <geom name="prism_face_240" type="box" size="0.005 0.03 0.02" pos="0.055 0 0" euler="0 0 4.1888" material="workpiece_face_mat" contype="0" conaffinity="0"/>
+        <geom name="prism_face_300" type="box" size="0.005 0.03 0.02" pos="0.055 0 0" euler="0 0 5.2360" material="workpiece_face_mat" contype="0" conaffinity="0"/>
+
+        <geom name="pilot_hole" type="cylinder" size="0.012 0.03" pos="0 0 0" material="hole_mat" contype="0" conaffinity="0"/>
+      </body>
+    </body>
+
+    <body name="screw" pos="1.02 0.0 0.935">
+      <freejoint name="screw_free"/>
+      <geom name="screw_shank" type="cylinder" size="0.01 0.02" material="screw_mat" friction="0.8 0.005 0.0001"/>
+      <geom name="screw_head" type="cylinder" size="0.018 0.004" pos="0 0 0.022" material="screw_mat" friction="0.8 0.005 0.0001"/>
+    </body>
+
+    <body name="wrench_tool" pos="0.72 0.15 0.91">
+      <freejoint name="wrench_free"/>
+      <geom name="wrench_handle" type="box" size="0.015 0.12 0.005" material="tool_mat" friction="1 0.005 0.0001"/>
+      <geom name="wrench_head" type="box" size="0.03 0.03 0.005" pos="0 0.12 0" material="tool_mat" friction="1 0.005 0.0001"/>
+      <geom name="wrench_socket" type="cylinder" size="0.012 0.006" pos="0 0.12 0" material="hole_mat" contype="0" conaffinity="0"/>
+    </body>
+  </worldbody>
+</mujoco>

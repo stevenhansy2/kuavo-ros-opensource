@@ -16,6 +16,9 @@ class ObjectPose:
             "item2": "/mujoco/item2/pose",
             "left_bin_A": "/mujoco/left_bin_A/pose",
             "left_bin_B": "/mujoco/left_bin_B/pose",
+            "wrench_tool": "/mujoco/wrench_tool/pose",
+            "screw": "/mujoco/screw/pose",
+            "pilot_hole": "/mujoco/pilot_hole/pose",
         }
 
         self.pose_data = {name: None for name in self.name_to_topic}

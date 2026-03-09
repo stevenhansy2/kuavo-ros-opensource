@@ -1,7 +1,7 @@
 import os, sys, time, math, threading, traceback
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
-data_challenge_simulator_dir = os.path.dirname(current_dir)
+data_challenge_simulator_dir = os.path.dirname(os.path.dirname(current_dir))
 if data_challenge_simulator_dir not in sys.path:
     sys.path.insert(0, data_challenge_simulator_dir)
 
@@ -143,10 +143,10 @@ class SimulatorTask4():
             # 随机化物体位置
             self._randomize_objects_with_seed(seed=self.seed, regions=REGIONS, bin_ori=bin_ori, item_ori=item_ori, bin_list=bin_list)
 
-            self.item1_pos = self.obj_pos.wait_for_position("item1",timeout=5.0)
-            self.item2_pos = self.obj_pos.wait_for_position("item2",timeout=5.0)
-            self.left_bin_A_pos = self.obj_pos.wait_for_position("left_bin_A", timeout=5.0)
-            self.left_bin_B_pos = self.obj_pos.wait_for_position("left_bin_B", timeout=5.0)
+            self.item1_pos = self.obj_pos.wait_for_position("item1",timeout=20.0)
+            self.item2_pos = self.obj_pos.wait_for_position("item2",timeout=20.0)
+            self.left_bin_A_pos = self.obj_pos.wait_for_position("left_bin_A", timeout=20.0)
+            self.left_bin_B_pos = self.obj_pos.wait_for_position("left_bin_B", timeout=20.0)
 
             self.target_region1 = [
                 (self.left_bin_A_pos[0]-0.14, self.left_bin_A_pos[0]+0.14),   # x 范围

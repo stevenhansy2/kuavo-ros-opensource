@@ -22,6 +22,73 @@ CYAN  = "\033[96m"
 YELLOW= "\033[93m"
 RESET = "\033[0m"
 
+
+def _run_quiet(cmd, timeout=5):
+    try:
+        return subprocess.run(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except Exception:
+        return None
+
+
+def cleanup_stale_sim_nodes(task_id: int):
+    """Best-effort cleanup for leftover simulator nodes from previous runs."""
+    task_node = f"/simulator_task{task_id}"
+    known_nodes = [
+        task_node,
+        '/nodelet_manager',
+        '/nodelet_controller',
+        '/nodelet_mujoco',
+        '/nodelet_rosbag',
+        '/humanoid_sqp_mpc',
+        '/humanoid_gait_command',
+        '/humanoid_hand_control',
+        '/humanoid_VR_hand_control',
+        '/humanoid_quest_control_with_arm',
+        '/humanoid_Arm_time_target_control',
+        '/humanoid_gait_switch_by_name',
+        '/ekf_se',
+        '/system_info_publisher',
+        '/kuavo_monitor_node',
+        '/arms_ik_node',
+        '/robot_state_publisher',
+        '/mobile_manipulator_controllers_node',
+        '/mobile_manipulator_controllers_ik_target',
+        '/error_monitor',
+    ]
+
+    rosnode_list = _run_quiet(['rosnode', 'list'], timeout=3)
+    if rosnode_list and rosnode_list.returncode == 0:
+        active_nodes = set(line.strip() for line in rosnode_list.stdout.splitlines() if line.strip())
+        stale_nodes = [node for node in known_nodes if node in active_nodes]
+        if stale_nodes:
+            print(f"[INFO] 清理残留ROS节点: {', '.join(stale_nodes)}")
+            _run_quiet(['rosnode', 'kill', *stale_nodes], timeout=8)
+            time.sleep(2)
+
+    stale_patterns = [
+        'load_kuavo_mujoco_sim',
+        f'eval{task_id}.py',
+        'mobile_manipulator_controllers_node',
+        'mobile_manipulator_controllers_ik_target',
+        'humanoid_Arm_time_target_control',
+        'humanoid_VR_hand_control',
+        'humanoid_hand_control',
+        'humanoid_quest_control_with_arm',
+        'humanoid_sqp_mpc',
+        'nodelet load HumanoidControllerNodelet',
+        'nodelet load MujocoNodelet',
+    ]
+    for pattern in stale_patterns:
+        subprocess.run(['pkill', '-f', pattern], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    time.sleep(2)
+
 cfg1 = {
     "rules": [
         # ---- marker1：位置 + 颜色 ----
@@ -297,6 +364,8 @@ def append_history(history_file: str, cycle_idx: int, score: int):
     # === 无限循环，直到 Ctrl+C 结束 ===
 def run_task(task_id: int, headless: bool):
 
+    cleanup_stale_sim_nodes(task_id)
+
     print("[INFO] 启动 roscore...")
     roscore_process = subprocess.Popen(
         ["roscore"],
@@ -306,14 +375,24 @@ def run_task(task_id: int, headless: bool):
     )
     time.sleep(1)
 
-        # 配置虚拟屏幕参数
+    # Ensure roslaunch children inherit Drake runtime paths even when the shell
+    # was not initialized via ~/.zshrc (e.g. deploy.py started directly).
+    drake_python = '/opt/drake/lib/python3.8/site-packages'
+    drake_lib = '/opt/drake/lib'
+
+    # 配置虚拟屏幕参数
     if headless:
-        # # 设置 DISPLAY 环境变量
         task_env = os.environ.copy()
-        # task_env["DISPLAY"] = display_num
+        task_env["ROBOT_VERSION"] = "45"
         task_env["MUJOCO_HEADLESS"] = "1"
     else:
         task_env = os.environ.copy()  # 不改变 DISPLAY
+        task_env["ROBOT_VERSION"] = "45"
+
+    existing_py = task_env.get("PYTHONPATH", "")
+    task_env["PYTHONPATH"] = drake_python + (os.pathsep + existing_py if existing_py else "")
+    existing_ld = task_env.get("LD_LIBRARY_PATH", "")
+    task_env["LD_LIBRARY_PATH"] = drake_lib + ((":" + existing_ld) if existing_ld else "")
 
     task_script = os.path.join(SCRIPT_DIR, f"eval{task_id}.py")
     launch_file = f"load_kuavo_mujoco_sim{task_id}.launch"
@@ -342,6 +421,7 @@ def run_task(task_id: int, headless: bool):
         2: "scene2.xml",
         3: "scene3.xml",
         4: "scene4.xml",
+        5: "scene5.xml",
     }
 
     scene_file = scene_map[task_id]
@@ -373,7 +453,7 @@ def run_task(task_id: int, headless: bool):
 
         print(f"\n[INFO] === 第 {cycle_idx} 轮：启动仿真环境：{launch_file} ===")
         launch_process = subprocess.Popen(
-            ['roslaunch', 'data_challenge_simulator', launch_file],
+            ['roslaunch', 'data_challenge_simulator', launch_file, 'use_joystick:=false'],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             preexec_fn=os.setsid,  # 独立进程组，便于整体 SIGTERM
@@ -382,10 +462,13 @@ def run_task(task_id: int, headless: bool):
 
         try:
             # 等仿真起来
-            time.sleep(5)
+            time.sleep(12)
 
             print(f"[INFO] 运行任务脚本：{task_script}")
             env = os.environ.copy()
+            env["ROBOT_VERSION"] = task_env.get("ROBOT_VERSION", "45")
+            env["PYTHONPATH"] = task_env.get("PYTHONPATH", env.get("PYTHONPATH", ""))
+            env["LD_LIBRARY_PATH"] = task_env.get("LD_LIBRARY_PATH", env.get("LD_LIBRARY_PATH", ""))
             # 传递分数文件路径给任务脚本
             env['SCORE_FILE'] = score_file
 
@@ -461,15 +544,16 @@ def run_task(task_id: int, headless: bool):
 
 def main(headless,task_id):
     if task_id is None:
-        while task_id not in [1, 2, 3, 4]:
+        while task_id not in [1, 2, 3, 4, 5]:
             print("========== 模型推理 ==========")
             print("请选择任务编号（1-4）：")
             print("1: 任务1 —— 传送带物品分拣")
             print("2: 任务2 —— 传送带物品称重")
             print("3: 任务3 —— 物品翻面")
             print("4: 任务4 —— 货架物品运送")
+            print("5: 任务5 —— 拧螺丝场景")
             try:
-                task_id = int(input("请输入任务编号 (1-4): ").strip())
+                task_id = int(input("请输入任务编号 (1-5): ").strip())
             except Exception:
                 task_id = None
 
@@ -478,7 +562,7 @@ def main(headless,task_id):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--headless", default=False, help="是否使用无头模式")
-    parser.add_argument("--task_id", type=int, choices=[1, 2, 3, 4], help="任务编号 (1-4)")
+    parser.add_argument("--task_id", type=int, choices=[1, 2, 3, 4, 5], help="任务编号 (1-5)")
     args = parser.parse_args()
     headless = args.headless
     task_id = args.task_id

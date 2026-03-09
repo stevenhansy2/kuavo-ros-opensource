@@ -1,7 +1,8 @@
 import os, sys, time, math, threading, traceback
+import xml.etree.ElementTree as ET
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
-data_challenge_simulator_dir = os.path.dirname(current_dir)
+data_challenge_simulator_dir = os.path.dirname(os.path.dirname(current_dir))
 if data_challenge_simulator_dir not in sys.path:
     sys.path.insert(0, data_challenge_simulator_dir)
 
@@ -51,22 +52,10 @@ class SimulatorTask2():
         # 区域阈值
         self.seed = seed
         self.obj_pos = ObjectPose()
-        
-        self.marker1_pos = self.obj_pos.wait_for_position("marker1", timeout=5.0)
-        self.marker2_pos = self.obj_pos.wait_for_position("marker2", timeout=5.0)
-
-        self.intermediate_region = [
-        (self.marker1_pos[0]-0.07, self.marker1_pos[0]+0.07),   # x 范围
-        (self.marker1_pos[1]-0.07, self.marker1_pos[1]+0.07),   # y 范围
-        (0.85, 1.02)  # z 范围
-        ]
-
-
-        self.target_region = [
-        (self.marker2_pos[0]-0.035, self.marker2_pos[0]+0.035),   # x 范围
-        (self.marker2_pos[1]-0.035, self.marker2_pos[1]+0.035),   # y 范围
-        (0.85, 0.98)  # z 范围
-        ]
+        self.marker1_pos = None
+        self.marker2_pos = None
+        self.intermediate_region = None
+        self.target_region = None
 
         # 记录分项是否达成
         self.comp_intermediate_pos = False
@@ -75,25 +64,7 @@ class SimulatorTask2():
         self.comp_final_ori = False
         self.comp_time_score = 0
 
-        self.evaluator = ScoringEvaluator(
-            ScoringConfig(
-                target_region=self.target_region,
-                intermediate_region=self.intermediate_region,
-                body_front_axis='z',
-                front_world_dir='z',
-                tol_deg=10.0,
-                time_full=20,
-                time_threshold_sec=12,
-                time_penalty_per_sec=2,
-                # intermediate_bonus=40,
-            ),
-            is_in_region_fn=lambda pos, region: Utils.is_in_target_region(pos, region),
-            is_front_facing_fn=lambda quat_xyzw, body_front_axis, front_world_dir, tol_deg:
-                Utils.is_front_facing(quat_xyzw=quat_xyzw,
-                                    body_front_axis=body_front_axis,
-                                    front_world_dir=front_world_dir,
-                                    tol_deg=tol_deg)
-        )
+        self.evaluator = None
     # ========== 服务回调 - 等待外部信号 ==========
     def _on_start_service(self, req):
         """等待外部代码发送 start 信号"""
@@ -118,6 +89,56 @@ class SimulatorTask2():
         z = float(rng.uniform(*position_ranges['z']))
         return x, y, z
 
+    def _init_regions_and_evaluator(self, timeout=20.0):
+        try:
+            self.marker1_pos = self.obj_pos.wait_for_position("marker1", timeout=timeout)
+        except RuntimeError:
+            rospy.logwarn(f"[sim] timeout waiting for marker1, fallback to scene xml")
+            self.marker1_pos = self._load_body_position_from_scene("marker1")
+        try:
+            self.marker2_pos = self.obj_pos.wait_for_position("marker2", timeout=timeout)
+        except RuntimeError:
+            rospy.logwarn(f"[sim] timeout waiting for marker2, fallback to scene xml")
+            self.marker2_pos = self._load_body_position_from_scene("marker2")
+
+        self.intermediate_region = [
+            (self.marker1_pos[0]-0.07, self.marker1_pos[0]+0.07),
+            (self.marker1_pos[1]-0.07, self.marker1_pos[1]+0.07),
+            (0.85, 1.02)
+        ]
+        self.target_region = [
+            (self.marker2_pos[0]-0.035, self.marker2_pos[0]+0.035),
+            (self.marker2_pos[1]-0.035, self.marker2_pos[1]+0.035),
+            (0.85, 0.98)
+        ]
+        self.evaluator = ScoringEvaluator(
+            ScoringConfig(
+                target_region=self.target_region,
+                intermediate_region=self.intermediate_region,
+                body_front_axis='z',
+                front_world_dir='z',
+                tol_deg=10.0,
+                time_full=20,
+                time_threshold_sec=12,
+                time_penalty_per_sec=2,
+            ),
+            is_in_region_fn=lambda pos, region: Utils.is_in_target_region(pos, region),
+            is_front_facing_fn=lambda quat_xyzw, body_front_axis, front_world_dir, tol_deg:
+                Utils.is_front_facing(quat_xyzw=quat_xyzw,
+                                    body_front_axis=body_front_axis,
+                                    front_world_dir=front_world_dir,
+                                    tol_deg=tol_deg)
+        )
+
+    def _load_body_position_from_scene(self, body_name):
+        robot_version = os.environ.get("ROBOT_VERSION", "45")
+        scene_path = f"/root/kuavo_ws/src/data_challenge_simulator/models/biped_s{robot_version}/xml/scene2.xml"
+        root = ET.parse(scene_path).getroot()
+        body = root.find(f".//body[@name='{body_name}']")
+        if body is None or "pos" not in body.attrib:
+            raise RuntimeError(f"Failed to load {body_name} position from {scene_path}")
+        return tuple(float(v) for v in body.attrib["pos"].split())
+
     # ========== 主流程 ==========
     def run(self):
         try:
@@ -134,6 +155,8 @@ class SimulatorTask2():
 
             self.conveyor_ctrl = ConveyorController()
             self.obj_pos       = ObjectPose()
+            if self.evaluator is None:
+                self._init_regions_and_evaluator(timeout=20.0)
 
             # 随机化物体位置
             obj_pos = ObjectRandomizer()

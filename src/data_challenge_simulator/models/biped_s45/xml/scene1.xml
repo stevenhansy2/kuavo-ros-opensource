@@ -3,7 +3,7 @@
   <include file="biped_s45.xml" />
   <statistic center="0 0 1" extent="1.8" />
   <visual>
-    <headlight diffuse="0.5977223534 0.2912211958 0.477416135" ambient="0.1912172595 0.02058794022 0.299304179" specular="0.1446382052 0.02717409582 0.1078251392" />
+    <headlight diffuse="0.2874387182 0.5209647453 0.3065805082" ambient="0.08545354313 0.04039352407 0.2429379463" specular="0.006414402813 0.05948158251 0.1948536964" />
     <rgba haze="0.15 0.25 0.35 1" />
     <global azimuth="160" elevation="-20" />
   </visual>
@@ -93,18 +93,18 @@
 
     <body name="box_grab" pos="1 0.52 0.95">
       <freejoint name="box_grab" />
-      <geom name="box_on_belt" type="cylinder" size="0.0235 0.08" mass="1e-2" friction="1.0 0.005 0.0001" rgba="0.5488567591 0.1278553234 0.9309346378 1" pos="0 0 0" />
+      <geom name="box_on_belt" type="cylinder" size="0.0235 0.08" mass="1e-2" friction="1.0 0.005 0.0001" rgba="0.2521339197 0.8438524616 0.3810808966 1" pos="0 0 0" />
 
-      <geom name="box_base_disk" type="box" size="0.06 0.06 0.01" mass="1e-2" friction="1 0.005 0.0001" rgba="0.3848107113 0.1466337922 0.910363158 1" pos="0 0 -0.081" />
+      <geom name="box_base_disk" type="box" size="0.06 0.06 0.01" mass="1e-2" friction="1 0.005 0.0001" rgba="0.5404381069 0.3634750629 0.8240257119 1" pos="0 0 -0.081" />
     </body>
 
 
-    <body name="marker1" pos="0.4489347605 -0.005812924578 0.8721">
-      <geom type="box" size="0.035 0.035 0.001" rgba="0.8328167464 0.5072645426 0.3526430972 1" contype="0" conaffinity="0" />
+    <body name="marker1" pos="0.5180437573 0.009196382462 0.8721">
+      <geom type="box" size="0.035 0.035 0.001" rgba="0.07162037422 0.3396803671 0.6817463289 1" contype="0" conaffinity="0" />
     </body>
 
-    <body name="marker2" pos="0.5012558443 -0.5486231808 0.8721">
-      <geom type="box" size="0.035 0.035 0.001" rgba="0.5647709607 0.6878922395 0.8494330299 1" contype="0" conaffinity="0" />
+    <body name="marker2" pos="0.4992744504 -0.4007449734 0.8721">
+      <geom type="box" size="0.035 0.035 0.001" rgba="0.1527092535 0.950449321 0.7240008115 1" contype="0" conaffinity="0" />
     </body>
 
 

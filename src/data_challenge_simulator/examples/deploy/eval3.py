@@ -1,7 +1,8 @@
 import os, sys, time, math, threading, traceback
+import xml.etree.ElementTree as ET
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
-data_challenge_simulator_dir = os.path.dirname(current_dir)
+data_challenge_simulator_dir = os.path.dirname(os.path.dirname(current_dir))
 if data_challenge_simulator_dir not in sys.path:
     sys.path.insert(0, data_challenge_simulator_dir)
 
@@ -51,14 +52,8 @@ class SimulatorTask3():
         self.seed = seed
         self.obj_pos = ObjectPose()
         self.obj_pos_set = ObjectRandomizer()
-
-        self.marker1_pos = self.obj_pos.wait_for_position("marker1", timeout=5.0)
-
-        self.target_region = [
-        (self.marker1_pos[0]-0.18, self.marker1_pos[0]+0.18),   # x 范围
-        (self.marker1_pos[1]-0.18, self.marker1_pos[1]+0.18),   # y 范围
-        (0.685, 0.693)  # z 范围
-        ]
+        self.marker1_pos = None
+        self.target_region = None
         # self.target_region = [
         # (0.16, 0.50),
         # (0.21, 0.58),
@@ -75,23 +70,7 @@ class SimulatorTask3():
         self.comp_time_score = 0
 
 
-        self.evaluator = ScoringEvaluator3(
-            ScoringConfig3(
-                target_region=self.target_region,
-                body_front_axis='-y',
-                front_world_dir='z',
-                tol_deg=5.0,
-                time_full=10,
-                time_threshold_sec=30,
-                time_penalty_per_sec=1,
-            ),
-            is_in_region_fn=lambda pos, region: Utils.is_in_target_region(pos, region),
-            is_front_facing_fn=lambda quat_xyzw, body_front_axis, front_world_dir, tol_deg:
-                Utils.is_front_facing(quat_xyzw=quat_xyzw,
-                                    body_front_axis=body_front_axis,
-                                    front_world_dir=front_world_dir,
-                                    tol_deg=tol_deg)
-        )
+        self.evaluator = None
     # ========== 服务回调 - 等待外部信号 ==========
     def _on_start_service(self, req):
         """等待外部代码发送 start 信号"""
@@ -158,6 +137,44 @@ class SimulatorTask3():
             "back": back_objects
         }
     
+    def _init_regions_and_evaluator(self, timeout=20.0):
+        try:
+            self.marker1_pos = self.obj_pos.wait_for_position("marker1", timeout=timeout)
+        except RuntimeError:
+            rospy.logwarn(f"[sim] timeout waiting for marker1, fallback to scene xml")
+            self.marker1_pos = self._load_body_position_from_scene("marker1")
+        self.target_region = [
+            (self.marker1_pos[0]-0.18, self.marker1_pos[0]+0.18),
+            (self.marker1_pos[1]-0.18, self.marker1_pos[1]+0.18),
+            (0.685, 0.693)
+        ]
+        self.evaluator = ScoringEvaluator3(
+            ScoringConfig3(
+                target_region=self.target_region,
+                body_front_axis='-y',
+                front_world_dir='z',
+                tol_deg=5.0,
+                time_full=10,
+                time_threshold_sec=30,
+                time_penalty_per_sec=1,
+            ),
+            is_in_region_fn=lambda pos, region: Utils.is_in_target_region(pos, region),
+            is_front_facing_fn=lambda quat_xyzw, body_front_axis, front_world_dir, tol_deg:
+                Utils.is_front_facing(quat_xyzw=quat_xyzw,
+                                    body_front_axis=body_front_axis,
+                                    front_world_dir=front_world_dir,
+                                    tol_deg=tol_deg)
+        )
+
+    def _load_body_position_from_scene(self, body_name):
+        robot_version = os.environ.get("ROBOT_VERSION", "45")
+        scene_path = f"/root/kuavo_ws/src/data_challenge_simulator/models/biped_s{robot_version}/xml/scene3.xml"
+        root = ET.parse(scene_path).getroot()
+        body = root.find(f".//body[@name='{body_name}']")
+        if body is None or "pos" not in body.attrib:
+            raise RuntimeError(f"Failed to load {body_name} position from {scene_path}")
+        return tuple(float(v) for v in body.attrib["pos"].split())
+
     # ========== 主流程 ==========
     def run(self):
         try:
@@ -171,6 +188,9 @@ class SimulatorTask3():
 
             self.robot = KuavoRobot()
             self.robot_state = KuavoRobotState()
+            self.obj_pos = ObjectPose()
+            if self.evaluator is None:
+                self._init_regions_and_evaluator(timeout=20.0)
 
             REGIONS = {
                 "shampoo1": {"x": (0.13, 0.35), "y": (-0.18, -0.1), "z": (0.69, 0.69)},  # 区域 A

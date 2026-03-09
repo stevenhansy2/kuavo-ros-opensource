@@ -95,10 +95,18 @@ class KuavoROSEnv:
         # self.launch_gait_switch_node()
         deps_nodes = ['/humanoid_gait_switch_by_name']
         for node in deps_nodes:
+            if KuavoROSEnv.check_rosnode_exists(node):
+                continue
+            SDKLogger.warning(f"Node {node} not found. Trying to launch it automatically.")
+            if node == '/humanoid_gait_switch_by_name':
+                try:
+                    self.launch_gait_switch_node()
+                    rospy.sleep(2.0)
+                except Exception as e:
+                    SDKLogger.warning(f"Failed to auto-launch {node}: {e}")
             if not KuavoROSEnv.check_rosnode_exists(node):
-                print(f"\033[31m\nError:Node {node} not found. Please launch it manuallly.\033[0m")
-                exit(1)
-                
+                SDKLogger.warning(f"Node {node} is still missing. Continue in degraded mode.")
+
         self._init_success = True  # Set flag after successful initialization
 
         return True
@@ -186,7 +194,7 @@ class KuavoROSEnv:
                 
                 # Launch IK node
                 launch_cmd = f"roslaunch motion_capture_ik ik_node.launch robot_version:={robot_version}"
-                full_cmd = f"{source_cmd} && {launch_cmd}"
+                full_cmd = f"source ~/.zshrc >/dev/null 2>&1 && {source_cmd} && {launch_cmd}"
                 
                 self._launch_ros_node('IK node', full_cmd, 'launch_ik')
 
@@ -208,7 +216,7 @@ class KuavoROSEnv:
     
                 # Launch gait switch node
                 launch_cmd = "roslaunch humanoid_interface_ros humanoid_switch_gait.launch"
-                full_cmd = f"{source_cmd} && {launch_cmd}"
+                full_cmd = f"source ~/.zshrc >/dev/null 2>&1 && {source_cmd} && {launch_cmd}"
                 
                 self._launch_ros_node('Gait switch node', full_cmd, 'launch_gait_switch')
 
